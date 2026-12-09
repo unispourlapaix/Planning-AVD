@@ -35,6 +35,13 @@ assert.ok(historyMarkup.includes("4 h"));
 assert.ok(historyMarkup.includes("previous-month"));
 assert.ok(markup.includes("Jean-Christophe") && markup.includes("Non attribué") && markup.includes("2 h"));
 assert.ok(!markup.includes("manual-badge"));
+assert.ok(!markup.includes("reinforcement-marker"), "No marker without reinforcement");
+schedule[1].morning.workers = ["A", "B"];
+const reinforcedMarkup = renderToStaticMarkup(React.createElement(MonthView, { year, month, schedule, auxiliaries, overrides: {}, onEditSlot() {}, onOpenMeal() {} }));
+assert.equal((reinforcedMarkup.match(/class="reinforcement-marker"/g) || []).length, 1);
+assert.ok(reinforcedMarkup.includes('title="Titulaire avec renfort">|</span>Alexandra'));
+assert.ok(reinforcedMarkup.includes('class="double-chip">Jean-Christophe'));
+schedule[1].morning.workers = ["A"];
 console.log("Calendar OK: aligned Monday-Sunday weeks, no duplicate dates, leap years, full names and durations.");
 
 if (process.argv.includes("--serve")) {

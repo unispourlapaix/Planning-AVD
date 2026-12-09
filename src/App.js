@@ -1018,7 +1018,8 @@ export function DayCard({ day, year, month, schedule, plan, auxiliaries, overrid
           h("span", {
             className: `slot-name slot-person-pill${worker ? "" : " empty"}`,
             style: workerColor ? { color: workerColor.text, background: workerColor.light, borderColor: workerColor.solid } : null,
-          }, workers.length ? planningNames(auxiliaries, workers) : "Non attribué"),
+          }, extraWorkers.length ? h("span", { className: "reinforcement-marker", role: "img", "aria-label": "Titulaire avec renfort", title: "Titulaire avec renfort" }, "|") : null,
+          workers.length ? planningNames(auxiliaries, workers) : "Non attribué"),
           extraWorkers.length ? h("span", { className: "double-stack", title: `Doublon : ${extraWorkers.map(id => auxName(auxiliaries, id)).join(", ")}` },
             extraWorkers.map(id => h("span", { className: "double-chip", key: id }, auxName(auxiliaries, id))),
           ) : null,
