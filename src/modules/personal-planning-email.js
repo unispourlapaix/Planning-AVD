@@ -6,7 +6,7 @@ import { slotWorkerHours, shiftTimeRange } from "./shift-hours.js";
 export const escapeEmailHtml = value => String(value ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const number = value => Number(value.toFixed(2)).toLocaleString("fr-FR");
 
-export function buildPersonalPlanningEmail({ year, month, auxiliary, schedule = {}, beneficiaryName = "", appUrl = "", startTime = "08:00" }) {
+export function buildPersonalPlanningEmail({ year, month, auxiliary, schedule = {}, beneficiaryName = "", appUrl = "", startTime = "08:00", planningStatus = "Provisoire" }) {
   if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(startTime)) throw new Error("Heure de début invalide.");
   const rows = [];
   const calendar = {};
@@ -31,7 +31,7 @@ export function buildPersonalPlanningEmail({ year, month, auxiliary, schedule = 
   const balance = difference > 0 ? `Dépassement : ${number(difference)} h` : difference < 0 ? `Reste à attribuer : ${number(-difference)} h` : "Quota atteint";
   const summary = `Total planifié : ${number(total)} h · Quota : ${number(quota)} h · ${balance}`;
   const date = day => `${dayName(year, month, day)} ${String(day).padStart(2, "0")}/${String(month + 1).padStart(2, "0")}/${year}`;
-  const subject = `Planning de ${auxiliary.name} · ${MONTHS[month]} ${year}`;
+  const subject = `Planning ${planningStatus} · ${auxiliary.name} · ${MONTHS[month]} ${year}`;
   const timingNote = `Journée à partir de ${startTime}. L'après-midi commence à la fin du matin ; les 30 minutes de pause déjeuner sont comprises dans ses heures, sans décaler la fin. Mise au lit et veille de nuit à partir de 20 h. Veille de nuit : 12 h par défaut, jusqu'à 8 h le lendemain. Les durées personnalisées restent prises en compte. Heures planifiées, non réalisées. Pauses non déduites automatiquement.`;
   const breakReminder = "En journée, pensez à prendre votre pause déjeuner du midi et une pause de 20 minutes après 5 heures de travail, en organisant le relais. Mise au lit : début à 20 h, durée habituelle de 2 h, sans pause.";
   const text = [`Bonjour ${auxiliary.name},`, "", subject, beneficiaryName ? `Bénéficiaire : ${beneficiaryName}` : "", breakReminder, "", timingNote, "",

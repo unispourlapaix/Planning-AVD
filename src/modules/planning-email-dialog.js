@@ -18,7 +18,7 @@ export function openPlanningEmailDialog(options) {
     <p data-status role="status" aria-live="polite">Choisissez l'heure de début pour afficher le mail.</p>
     <iframe title="Aperçu du mail personnel" sandbox="" hidden></iframe>`;
   const selector = dialog.querySelector("[data-recipient]");
-  const selectedIds = new Set([recipients[0].id]);
+  const selectedIds = new Set(options.selectedIds?.length ? options.selectedIds.filter(id => recipients.some(aux => aux.id === id)) : [recipients[0].id]);
   const all = dialog.querySelector("[data-all]");
   const recipientList = dialog.querySelector("[data-recipient-list]");
   for (const aux of recipients) {
@@ -115,6 +115,19 @@ export function openPlanningEmailDialog(options) {
     status.textContent = "Mail téléchargé : ouvrez-le dans un logiciel compatible .eml. Aucun envoi automatique.";
   });
   dialog.addEventListener("close", () => dialog.remove());
+  if (options.onConfirmSent) {
+    const confirmButton = document.createElement("button");
+    confirmButton.type = "button"; confirmButton.className = "btn";
+    confirmButton.textContent = "Confirmer l'envoi aux destinataires cochés";
+    confirmButton.addEventListener("click", async () => {
+      if (!draft || !selectedIds.size || !window.confirm("Confirmez-vous avoir réellement envoyé cette version aux destinataires cochés ? Ouvrir Gmail ne suffit pas.")) return;
+      confirmButton.disabled = true;
+      try { await options.onConfirmSent([...selectedIds], input.value); status.textContent = "Envoi confirmé pour les destinataires cochés."; }
+      catch (error) { status.textContent = `Confirmation impossible : ${error.message}`; }
+      finally { confirmButton.disabled = false; }
+    });
+    dialog.querySelector(".email-actions").append(confirmButton);
+  }
   document.body.append(dialog);
   updateSelection();
   dialog.showModal();

@@ -108,6 +108,8 @@
 .calendar .day-card.previous-month button:disabled { opacity: 1; cursor: default; }
 
 .calendar-mobile-tools { display: none; }
+.app .day-card .double-stack { display: flex !important; flex-wrap: wrap; min-width: 0; gap: 4px; }
+.app .day-card .double-chip { font-size: 13px !important; line-height: 1.35; color: #355672; background: #e8f1fa; padding: 3px 5px; max-width: 100%; width: auto; height: auto; white-space: normal; overflow-wrap: anywhere; }
 @media screen and (max-width: 1000px) {
   .app .topbar, .app:not(.personal-app) .topbar.topbar-gear-ready {
     display: flex !important; flex-wrap: nowrap !important; align-items: center;

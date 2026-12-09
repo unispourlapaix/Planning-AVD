@@ -1,4 +1,5 @@
 import React from "react";
+import { PlanningDeliveryPanel } from "./modules/planning-delivery-panel.js";
 import { removeManualPrimaryWorker } from "./modules/manual-workers.js";
 import { AuxiliaryIdentityEditor } from "./modules/auxiliary-identity-editor.js";
 import { updateMemberIdentity } from "./modules/member-identity.js";
@@ -1019,7 +1020,7 @@ export function DayCard({ day, year, month, schedule, plan, auxiliaries, overrid
             style: workerColor ? { color: workerColor.text, background: workerColor.light, borderColor: workerColor.solid } : null,
           }, workers.length ? planningNames(auxiliaries, workers) : "Non attribué"),
           extraWorkers.length ? h("span", { className: "double-stack", title: `Doublon : ${extraWorkers.map(id => auxName(auxiliaries, id)).join(", ")}` },
-            extraWorkers.map(id => h("span", { className: "double-chip", key: id }, shortAuxName(auxiliaries, id))),
+            extraWorkers.map(id => h("span", { className: "double-chip", key: id }, auxName(auxiliaries, id))),
           ) : null,
           worker ? h("span", { className: "hour-badge", title: customHours ? "Durée personnalisée" : "Durée prévue" }, `${visibleHours} h`) : null,
           entry?.notPerformed?.length ? h("small", { className: "field-error" }, `Non effectué : ${entry.notPerformed.map(id => auxName(auxiliaries, id)).join(", ")}`) : null,
@@ -2918,7 +2919,7 @@ export default function App() {
     }),
     h("div", { className: "layout" },
       sessionRole.isAdmin ? h(CloudConflictNotice, { conflict: cloudConflict, onKeepCloud: keepCloudVersion, onKeepLocal: keepLocalVersion }) : null,
-      sessionRole.isAdmin ? h(ShareReminder, { dashboard: groupDashboard, year, month, onSharePlanning: sharePlanningEmail }) : null,
+      sessionRole.isAdmin ? h(PlanningDeliveryPanel, { options: { db: authState.db, user: authState.user, year, month, beneficiaryId, auxiliaries: activeAux, schedule }, onShare: sharePlanningEmail }) : null,
       view === "life" ? h(TaskPanel, { authState, isAdmin: sessionRole.isAdmin, auxiliaries: activeAux, year, month, beneficiaryId }) : null,
       planningView ? h(PlanningFillPanel, { assignmentCount: manualOverrides.length, rotationDays, onApplyExample: applyRotationExample, onCopyPreviousMonth: copyPreviousMonthPlanning, onClearMonth: clearMonthPlanning }) : null,
       planningView ? h(AssignmentProgress, { auxiliaries: activeAux, assignedHours }) : null,
