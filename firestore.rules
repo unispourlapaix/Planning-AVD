@@ -209,6 +209,22 @@ service cloud.firestore {
         allow delete: if isBeneficiaryAdmin(beneficiaryId);
       }
 
+      match /unavailability/{entryId} {
+        allow read: if isBeneficiaryMember(beneficiaryId);
+        allow create, update: if canContributeBeneficiary(beneficiaryId)
+          && request.resource.data.keys().hasOnly(["date", "email", "updatedBy", "updatedAt"])
+          && request.resource.data.date is string
+          && request.resource.data.date.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')
+          && request.resource.data.email is string
+          && request.resource.data.email == request.resource.data.email.lower()
+          && entryId == request.resource.data.date + '_' + request.resource.data.email
+          && request.resource.data.updatedBy == authEmail()
+          && request.resource.data.updatedAt is string
+          && (isBeneficiaryAdmin(beneficiaryId) || request.resource.data.email == authEmail());
+        allow delete: if canContributeBeneficiary(beneficiaryId)
+          && (isBeneficiaryAdmin(beneficiaryId) || resource.data.email == authEmail());
+      }
+
       match /tasks/{taskId} {
         allow read: if isBeneficiaryMember(beneficiaryId);
         allow create: if canContributeBeneficiary(beneficiaryId)

@@ -1,5 +1,6 @@
 import React from "react";
 import { PlanningDeliveryPanel } from "./modules/planning-delivery-panel.js";
+import { DayUnavailabilityPanel } from "./modules/day-unavailability-panel.js";
 import { removeManualPrimaryWorker } from "./modules/manual-workers.js";
 import { AuxiliaryIdentityEditor } from "./modules/auxiliary-identity-editor.js";
 import { updateMemberIdentity } from "./modules/member-identity.js";
@@ -816,6 +817,7 @@ function PersonalView({ authState, sessionRole, year, month, setYear, setMonth, 
       ) : null,
       personalView === "life" && accessBeneficiaryId ? h(TaskPanel, { authState, auxiliaries: visiblePlanning?.team || [], year, month, beneficiaryId: accessBeneficiaryId, canContribute }) : null,
       personalView !== "life" && accessBeneficiaryId ? h(PersonalTaskOverview, { authState, beneficiaryId: accessBeneficiaryId, year, month, onOpenTasks: () => setPersonalView("life") }) : null,
+      personalView !== "life" && accessBeneficiaryId && canContribute ? h(DayUnavailabilityPanel, { key: accessBeneficiaryId, authState, beneficiaryId: accessBeneficiaryId, year, month }) : null,
       personalView !== "life" && visiblePlanning
         ? h("div", { className: "panel personal-summary" },
             h("div", null, h("h3", null, visiblePlanning.name || "Mon planning"), h("div", { className: "muted" }, beneficiaryLabel)),
@@ -2924,6 +2926,7 @@ export default function App() {
       view === "life" ? h(TaskPanel, { authState, isAdmin: sessionRole.isAdmin, auxiliaries: activeAux, year, month, beneficiaryId }) : null,
       planningView ? h(PlanningFillPanel, { assignmentCount: manualOverrides.length, rotationDays, onApplyExample: applyRotationExample, onCopyPreviousMonth: copyPreviousMonthPlanning, onClearMonth: clearMonthPlanning }) : null,
       planningView ? h(AssignmentProgress, { auxiliaries: activeAux, assignedHours }) : null,
+      planningView && sessionRole.isAdmin ? h(DayUnavailabilityPanel, { key: beneficiaryId, authState, beneficiaryId, year, month, isAdmin: true, auxiliaries: activeAux, schedule }) : null,
       planningView ? h(AdminChangeRequestsPanel, { requests: adminChangeRequests, error: adminChangeError, auxiliaries: activeAux, onApprove: approveChangeRequest, onReject: rejectChangeRequest }) : null,
       planningView ? h(RotationAudit, { checks: rotationChecks }, h(ManualOverridesPanel, { items: manualOverrides, onReset: (key, alreadyEmpty) => {
         const nextOverrides = { ...overrides };
