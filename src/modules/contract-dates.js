@@ -28,3 +28,27 @@ export function employmentMessage(notice, today = parisToday()) {
   const reason = { trial: "Fin de période d’essai", dismissal: "Licenciement", ended: "Fin de contrat" }[notice.reason];
   return base + ". " + (reason || "Fin de contrat") + " · Dernier jour : " + notice.end.split("-").reverse().join("/") + ".";
 }
+export function contractStatus(aux, today = parisToday()) {
+  const end = lastWorkDay(aux);
+  if (end && end < today) return employmentNotice(aux).reason === "trial" ? "Essai terminé" : employmentNotice(aux).reason === "dismissal" ? "Licenciement" : "Contrat terminé";
+  if (aux.removedFromGroup || aux.active === false) return "Plus en poste";
+  if (aux.onLeave) return "En congé";
+  return aux.trialEnd >= today ? "En période d’essai" : "En poste";
+}
+
+export function reminders(aux, today = parisToday()) {
+  if (aux.active === false || aux.removedFromGroup || lastWorkDay(aux) < today) return [];
+  return [[aux.trialEnd, "Fin d’essai"], [aux.contractEnd, "Fin de contrat"]].flatMap(([date, label]) => {
+    const days = (Date.parse(date) - Date.parse(today)) / 86400000;
+    if (!date || date > lastWorkDay(aux) || days < 0 || days > 15 || !Number.isFinite(days)) return [];
+    return [{ label, days, threshold: days <= 3 ? 3 : days <= 7 ? 7 : 15, date }];
+  });
+}
+
+// Paris is UTC+1 or UTC+2 at the following local midnight.
+export function accessDeadline(end) {
+  if (!end) return null;
+  const candidate = new Date(Date.parse(end) + 22 * 3600000);
+  const hour = new Intl.DateTimeFormat("fr-FR", { timeZone: "Europe/Paris", hour: "2-digit", hourCycle: "h23" }).format(candidate);
+  return parseInt(hour, 10) === 0 ? candidate : new Date(candidate.getTime() + 3600000);
+}

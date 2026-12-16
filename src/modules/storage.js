@@ -283,7 +283,6 @@ export async function ensureBeneficiaryGroup({ db, user, state }) {
         updatedBy: adminEmail,
       }), { merge: true });
       const sharePayload = {
-        employment: employmentNotice(aux),
         beneficiaryId,
         beneficiaryName,
         email,
@@ -427,6 +426,28 @@ export async function saveState({ db, user, state, expectedUpdatedAt, expectedBe
       const latestRoot = await transaction.get(rootRef);
       if (savedStateUpdatedAt(latestUser.data()?.value) !== currentUpdatedAt
         || beneficiaryDocumentUpdatedAt(latestRoot.data()) !== currentBeneficiaryUpdatedAt) return false;
+      const previous = latestRoot.data()?.value?.auxiliaries || [];
+      for (const aux of value.auxiliaries || []) {
+        const old = previous.find(item => item.id === aux.id);
+        const email = firstValidEmail(aux.email);
+        const notice = employmentNotice({ ...aux, active: !aux.removedFromGroup && aux.active !== false });
+        const fields = item => JSON.stringify([item.active, item.removedFromGroup, item.trialEnd, item.stopAfterTrial, item.contractEnd, item.contractReason, item.onLeave, item.email]);
+        const changed = !old || fields(old) !== fields(aux);
+        if (email && (changed || !latestRoot.data()?.employmentSynced) && !aux.removedFromGroup) {
+          transaction.set(db.collection("planning-avd-shares").doc(email).collection("beneficiaries").doc(value.beneficiaryId), {
+            beneficiaryId: value.beneficiaryId, beneficiaryName: value.beneficiaryName || "", email,
+            employment: notice, accessUntil: accessDeadline(notice.end),
+          }, { merge: true });
+        }
+        if (changed && (old || !aux.removedFromGroup)) {
+          transaction.set(rootRef.collection("employmentLog").doc(), {
+            actor: normalizeEmail(user.email), at: firebase.firestore.FieldValue.serverTimestamp(),
+            name: aux.name || aux.id, auxiliaryId: aux.id, before: old ? contractStatus(old) : "Non affecté",
+            after: contractStatus(aux), trialEnd: aux.trialEnd || "", contractEnd: aux.contractEnd || "",
+            reason: notice.reason, active: !notice.inactive,
+          });
+        }
+      }
       transaction.set(ref, {
       value,
       updatedAt: firebase.firestore.FieldValue.serverTimestamp(),
@@ -440,13 +461,14 @@ export async function saveState({ db, user, state, expectedUpdatedAt, expectedBe
       updatedBy: user.email || "",
     }, { mergeFields: ["beneficiaryId", "beneficiaryName", "value", "updatedAt", "updatedBy"] });
     transaction.set(rootRef, {
+      employmentSynced: true,
       beneficiaryId: value.beneficiaryId,
       beneficiaryName: String(value.beneficiaryName || "").trim(),
       value,
       latestSavedAt: firebase.firestore.FieldValue.serverTimestamp(),
       updatedAt: firebase.firestore.FieldValue.serverTimestamp(),
       updatedBy: user.email || "",
-    }, { mergeFields: ["beneficiaryId", "beneficiaryName", "value", "latestSavedAt", "updatedAt", "updatedBy"] });
+    }, { mergeFields: ["employmentSynced", "beneficiaryId", "beneficiaryName", "value", "latestSavedAt", "updatedAt", "updatedBy"] });
       return true;
     });
     if (!committed) return { local: true, cloud: false, reason: "conflict", error: "Le cloud a changé pendant la sauvegarde. Aucune version écrasée." };
@@ -1332,7 +1354,7 @@ export function subscribePersonalPlanning({ db, user, year, month, beneficiaryId
     try {
       const beneficiaries = await db.collection("planning-avd-shares").doc(key).collection("beneficiaries").get();
       const monthReads = beneficiaries.docs
-        .filter(doc => doc.data()?.active !== false)
+        .filter(doc => accessibleShare(doc.data()))
         .map(doc => doc.ref.collection("months").doc(candidateId).get());
       const monthSnaps = await Promise.all(monthReads);
       monthSnaps.forEach(snap => { if (snap.exists) results.push(snap.data()); });
@@ -1369,12 +1391,12 @@ export function subscribePersonalPlanning({ db, user, year, month, beneficiaryId
       }
       accessByKey.set(key, snapshot.docs
         .map(doc => ({ id: doc.id, ...doc.data(), beneficiaryId: doc.data()?.beneficiaryId || doc.id }))
-        .filter(item => item.active !== false));
+        .filter(accessibleShare));
       emitAccess();
       const prefix = `${key}:`;
       const currentKeys = new Set();
       snapshot.docs.forEach(doc => {
-        if (doc.data()?.active === false) return;
+        if (!accessibleShare(doc.data())) return;
         const mapKey = `${prefix}${doc.id}:${monthId}`;
         currentKeys.add(mapKey);
         if (monthUnsubscribers.has(mapKey)) return;
@@ -1703,4 +1725,7 @@ export async function publishPersonalPlannings({ db, user, year, month, benefici
   });
   return payloads.length;
 }
-import { employmentNotice } from "./contract-dates.js";
+import { employmentNotice, accessDeadline, contractStatus, employmentMessage } from "./contract-dates.js";
+function accessibleShare(item) {
+  return item?.active !== false && !item?.deleted && !employmentMessage(item?.employment);
+}

@@ -1,4 +1,6 @@
 import React from "react";
+import { ContractReminders, EmploymentJournal } from "./modules/employment-panel.js";
+import { contractStatus, employmentMessage } from "./modules/contract-dates.js";
 import { EmploymentAlert } from "./modules/employment-alert.js";
 import { afterContract, expireAssignments, lastWorkDay, parisToday } from "./modules/contract-dates.js";
 import { PlanningDeliveryPanel } from "./modules/planning-delivery-panel.js";
@@ -1854,7 +1856,9 @@ function AdminAccessPanel({ authState, isAdmin, globalAdmin = false, beneficiary
   );
 }
 
-function ConfigView({ authState, beneficiaryId, beneficiaryName, beneficiaryOptions = [], onSelectBeneficiary, onCreateBeneficiary, beneficiarySwitching = false, setBeneficiaryName, auxiliaries, setAuxiliaries, onRemoveAuxiliary, rotationDays, setRotationDays, onApplyRotationExample }) {
+function ConfigView({ hours, period, authState, beneficiaryId, beneficiaryName, beneficiaryOptions = [], onSelectBeneficiary, onCreateBeneficiary, beneficiarySwitching = false, setBeneficiaryName, auxiliaries, setAuxiliaries, onRemoveAuxiliary, rotationDays, setRotationDays, onApplyRotationExample }) {
+  const [former, setFormer] = useState(false);
+  const archived = aux => !!aux.removedFromGroup || aux.active === false || lastWorkDay(aux) < parisToday();
   const beneficiaryChoices = [
     ...beneficiaryOptions,
     ...(beneficiaryId && !beneficiaryOptions.some(item => item.beneficiaryId === beneficiaryId)
@@ -1952,7 +1956,16 @@ function ConfigView({ authState, beneficiaryId, beneficiaryName, beneficiaryOpti
         memberError ? h("small", { role: "alert" }, memberError) : !availableMembers.length ? h("small", null, "Aucun membre disponible. Ajoutez un membre dans Membres et rôles.") : null,
       ),
     ),
-    h("div", { className: "aux-grid" }, auxiliaries.map((aux, index) => aux.removedFromGroup ? null : h("div", { className: "aux-card", key: aux.id },
+    h(EmploymentJournal, { key: beneficiaryId, db: authState.db, beneficiaryId }),
+    h("div", { className: "action-row" },
+      h(Button, { active: !former, onClick: () => setFormer(false) }, "En poste"),
+      h(Button, { active: former, onClick: () => setFormer(true) }, "Anciens (" + auxiliaries.filter(archived).length + ")")),
+    h("div", { className: "aux-grid" }, auxiliaries.map((aux, index) => archived(aux) !== former ? null : aux.removedFromGroup ? h("article", { key: aux.id, className: "aux-card" },
+      h("strong", null, aux.name), h("p", null, contractStatus(aux)), h("p", null, period + " · " + (hours[aux.id]?.total || 0) + " h comptabilisées"),
+      h("p", null, [aux.trialEnd && "Fin d’essai : " + aux.trialEnd, aux.contractEnd && "Fin de contrat : " + aux.contractEnd].filter(Boolean).join(" · "))) : h("div", { className: "aux-card", key: aux.id },
+      h("strong", null, contractStatus(aux)),
+      former ? h("p", null, period + " · " + (hours[aux.id]?.total || 0) + " h comptabilisées") :
+        h(Checkbox, { checked: !!aux.onLeave, label: "En congé", onChange: onLeave => patchAux(aux.id, { onLeave }) }),
       h("div", { className: "title-row" },
         h("b", { style: { color: colorFor(index).text } }, aux.name || aux.id),
         h(Checkbox, { checked: aux.active, onChange: value => {
@@ -2263,7 +2276,7 @@ export default function App() {
       },
       onError: error => setPersonalError(`Lecture du planning impossible : ${error.message}`),
     });
-  }, [personalMode, authState.db, authState.user, year, month, personalBeneficiaryId]);
+  }, [personalMode, authState.db, authState.user, year, month, personalBeneficiaryId, parisToday()]);
 
   useEffect(() => {
     if (!personalMode) return;
@@ -2331,15 +2344,15 @@ export default function App() {
   }, [authState.db, authState.user, sessionRole.ready, sessionRole.isAdmin, beneficiaryGroupReady, activeAux, beneficiaryId, year, month]);
 
   useEffect(() => {
-    const personalAccessItem = personalAccess.find(item => item.beneficiaryId === personalBeneficiaryId)
-      || personalAccess.find(item => item.beneficiaryId === personalPlanning?.beneficiaryId)
-      || personalAccess[0]
+    const allowed = personalAccess.filter(item => !employmentMessage(item.employment));
+    const personalAccessItem = allowed.find(item => item.beneficiaryId === personalBeneficiaryId)
+      || allowed[0]
       || null;
     const activeBeneficiaryId = personalMode
-      ? String(personalBeneficiaryId || personalPlanning?.beneficiaryId || personalAccessItem?.beneficiaryId || "").trim()
+      ? String(personalAccessItem?.beneficiaryId || "").trim()
       : beneficiaryId;
     const activeBeneficiaryName = personalMode
-      ? String(personalAccessItem?.beneficiaryName || personalPlanning?.beneficiaryName || "").trim()
+      ? String(personalAccessItem?.beneficiaryName || "").trim()
       : beneficiaryName;
     window.__planningAvdCurrentState = {
       year,
@@ -2352,10 +2365,10 @@ export default function App() {
       overrides,
       hourOverrides,
       clearedMonths,
-      dayOutings: personalMode ? personalPlanning?.dayOutings || {} : dayOutings,
+      dayOutings: personalMode ? (activeBeneficiaryId && activeBeneficiaryId === personalPlanning?.beneficiaryId ? personalPlanning.dayOutings || {} : {}) : dayOutings,
       personal: personalMode,
     };
-  }, [year, month, view, rotationDays, beneficiaryId, beneficiaryName, auxiliaries, overrides, hourOverrides, clearedMonths, dayOutings, personalMode, personalBeneficiaryId, personalPlanning, personalAccess]);
+  }, [year, month, view, rotationDays, beneficiaryId, beneficiaryName, auxiliaries, overrides, hourOverrides, clearedMonths, dayOutings, personalMode, personalBeneficiaryId, personalPlanning, personalAccess, accountingNow]);
 
   useEffect(() => {
     if (!authState.ready) return;
@@ -2928,7 +2941,11 @@ export default function App() {
 
   const employmentAlert = h(EmploymentAlert, { key: authState.user?.uid, authState });
   if (firstConnectionMode) return h(React.Fragment, null, employmentAlert, h(FirstConnectionPanel, { authState, onLogout: () => signOut(authState.auth) }));
-  if (personalMode) return h(React.Fragment, null, employmentAlert, h(PersonalView, { authState, sessionRole, year, month, setYear, setMonth, planning: personalPlanning, access: personalAccess, selectedBeneficiaryId: personalBeneficiaryId, onSelectBeneficiary: setPersonalBeneficiaryId, error: personalError, onLogout: () => signOut(authState.auth) }));
+  if (personalMode) {
+    const allowed = personalAccess.filter(item => item.active !== false && !employmentMessage(item.employment));
+    const selected = allowed.find(item => item.beneficiaryId === personalBeneficiaryId) || allowed[0];
+    return h(React.Fragment, null, employmentAlert, h(PersonalView, { authState, sessionRole, year, month, setYear, setMonth, planning: selected && personalPlanning?.beneficiaryId === selected.beneficiaryId ? personalPlanning : null, access: allowed, selectedBeneficiaryId: selected?.beneficiaryId || "", onSelectBeneficiary: setPersonalBeneficiaryId, error: personalError, onLogout: () => signOut(authState.auth) }));
+  }
 
   return h("main", { className: `app${view === "life" ? " life-view" : ""}${!authState.user ? " disconnected-app" : ""}` },
     h(TopBar, {
@@ -2955,6 +2972,7 @@ export default function App() {
       onPublish: publishPlanning,
     }),
     h("div", { className: "layout" },
+      sessionRole.isAdmin ? h(ContractReminders, { auxiliaries }) : null,
       sessionRole.isAdmin ? h(CloudConflictNotice, { conflict: cloudConflict, onKeepCloud: keepCloudVersion, onKeepLocal: keepLocalVersion }) : null,
       sessionRole.isAdmin ? h(PlanningDeliveryPanel, { options: { db: authState.db, user: authState.user, year, month, beneficiaryId, auxiliaries: activeAux, schedule }, onShare: sharePlanningEmail }) : null,
       view === "life" ? h(TaskPanel, { authState, isAdmin: sessionRole.isAdmin, auxiliaries: activeAux, year, month, beneficiaryId }) : null,
@@ -2976,7 +2994,7 @@ export default function App() {
       view === "hours" ? h(HoursView, { auxiliaries: activeAux, hours }) : null,
       view === "config" ? h(GroupDashboard, { dashboard: groupDashboard, beneficiaryName, pendingExchangeCount: adminChangeRequests.filter(request => request.status === "pending").length }) : null,
       view === "config" ? h(AdminAccessPanel, { authState, isAdmin: sessionRole.isAdmin, globalAdmin: sessionRole.globalAdmin, beneficiaryId, beneficiaryName, onSaveMember: saveAccessMember, onSetMemberAccess: changeMemberAccess, onDeleteMember: removeAccessMember, onRepairMembers: repairAccessMembers, onResolveAccessRequest: answerAccessRequest }) : null,
-      view === "config" ? h(ConfigView, { authState, beneficiaryId, beneficiaryName, beneficiaryOptions, beneficiarySwitching, onSelectBeneficiary: selectBeneficiary, onCreateBeneficiary: createBeneficiary, setBeneficiaryName, auxiliaries, setAuxiliaries, onRemoveAuxiliary: removeAuxiliary, rotationDays, setRotationDays, onApplyRotationExample: applyRotationExample }) : null,
+      view === "config" ? h(ConfigView, { hours, period: MONTHS[month] + " " + year, authState, beneficiaryId, beneficiaryName, beneficiaryOptions, beneficiarySwitching, onSelectBeneficiary: selectBeneficiary, onCreateBeneficiary: createBeneficiary, setBeneficiaryName, auxiliaries, setAuxiliaries, onRemoveAuxiliary: removeAuxiliary, rotationDays, setRotationDays, onApplyRotationExample: applyRotationExample }) : null,
     ),
     h(SlotEditor, {
       onAttendance: (worker, shift, absent) => {

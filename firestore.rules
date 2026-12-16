@@ -56,17 +56,26 @@ service cloud.firestore {
         && get(/databases/$(database)/documents/planning-avd-admin-bootstraps/$(authEmail())).data.beneficiaryId == beneficiaryId;
     }
 
+    function employmentOpen(beneficiaryId) {
+      let path = /databases/$(database)/documents/planning-avd-shares/$(authEmail())/beneficiaries/$(beneficiaryId);
+      return signedIn() && (!exists(path) || (
+        get(path).data.get("active", true) == true
+        && get(path).data.get("deleted", false) == false
+        && get(path).data.get("employment", {}).get("inactive", false) == false
+        && (get(path).data.get("accessUntil", null) == null || request.time < get(path).data.accessUntil)));
+    }
+
     function isBeneficiaryMember(beneficiaryId) {
-      return hasBeneficiaryMemberDoc(beneficiaryId)
+      return employmentOpen(beneficiaryId) && (hasBeneficiaryMemberDoc(beneficiaryId)
         || hasBeneficiaryShare(beneficiaryId)
-        || hasBeneficiaryBootstrap(beneficiaryId);
+        || hasBeneficiaryBootstrap(beneficiaryId));
     }
 
     function canContributeBeneficiary(beneficiaryId) {
-      return (hasBeneficiaryMemberDoc(beneficiaryId)
+      return employmentOpen(beneficiaryId) && ((hasBeneficiaryMemberDoc(beneficiaryId)
           && get(/databases/$(database)/documents/planning-avd-beneficiaries/$(beneficiaryId)/members/$(authEmail())).data.role != "viewer")
         || (hasBeneficiaryShare(beneficiaryId) && canContribute())
-        || hasBeneficiaryBootstrap(beneficiaryId);
+        || hasBeneficiaryBootstrap(beneficiaryId));
     }
 
     function isBeneficiaryAdmin(beneficiaryId) {
@@ -161,7 +170,7 @@ service cloud.firestore {
       allow delete: if isAdmin();
 
       match /months/{month} {
-        allow read: if signedIn()
+        allow read: if signedIn() && employmentOpen(beneficiaryId)
           && (authEmail() == email
             || authEmail() == resource.data.email
             || authEmail() == resource.data.emailOriginal
@@ -184,7 +193,7 @@ service cloud.firestore {
         && request.resource.data.beneficiaryId == beneficiaryId
         && request.resource.data.status == "pending";
       allow read: if signedIn()
-        && (resource.data.requesterEmail == authEmail() || isAdmin() || isBeneficiaryAdmin(beneficiaryId));
+        && ((employmentOpen(beneficiaryId) && resource.data.requesterEmail == authEmail()) || isAdmin() || isBeneficiaryAdmin(beneficiaryId));
       allow update: if isAdmin() || isBeneficiaryAdmin(beneficiaryId);
       allow delete: if false;
     }
@@ -202,6 +211,13 @@ service cloud.firestore {
       allow read: if isBeneficiaryMember(beneficiaryId);
       allow create, update: if isAdmin() || isBeneficiaryAdmin(beneficiaryId);
       allow delete: if false;
+
+      match /employmentLog/{eventId} {
+        allow read: if isBeneficiaryAdmin(beneficiaryId);
+        allow create: if isBeneficiaryAdmin(beneficiaryId)
+          && request.resource.data.actor == authEmail() && request.resource.data.at == request.time;
+        allow update, delete: if false;
+      }
 
       match /members/{email} {
         allow read: if signedIn() && (authEmail() == email || isBeneficiaryMember(beneficiaryId));

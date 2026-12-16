@@ -36,7 +36,7 @@ export function canWorkDay(aux, year, month, day) {
 
 import { afterContract } from "./contract-dates.js";
 export function canWorkShift(aux, shift, year, month, day) {
-  if (afterContract(aux, year, month, day)) return false;
+  if (aux?.onLeave || afterContract(aux, year, month, day)) return false;
   if (!aux) return false;
   const a = normalizeAuxiliary(aux);
   if (!canWorkDay(a, year, month, day)) return false;
