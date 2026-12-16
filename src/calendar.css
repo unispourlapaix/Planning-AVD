@@ -162,4 +162,49 @@
   .app .calendar .meal-tag { min-height: 32px; margin-top: 0; }
   .app .calendar .meal-tag > span { display: none; }
 }
+@media screen and (orientation: portrait) and (max-width: 760px) {
+  .app .calendar, .app .week-days {
+    display: grid !important;
+    grid-template-columns: minmax(0, 1fr) !important;
+    gap: 8px !important;
+    min-width: 0;
+    width: 100%;
+    overflow: visible !important;
+  }
+  .app .calendar > .dow, .app .calendar .day-card.empty { display: none !important; }
+  .app :is(.calendar, .week-days) .day-card {
+    display: grid !important;
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+    gap: 5px !important;
+    padding: 6px !important;
+    border: 1px solid #dce5eb;
+    border-radius: 6px;
+    min-width: 0;
+    box-sizing: border-box;
+  }
+  .app :is(.calendar, .week-days) .day-head {
+    grid-column: 1 / -1;
+    justify-content: flex-start;
+    font-size: 14px;
+  }
+  .app .calendar .day-head-meta { display: flex; gap: 6px; }
+  .app :is(.calendar, .week-days) .day-card .slot {
+    min-width: 0;
+    min-height: 48px;
+    height: auto;
+    padding: 5px !important;
+    box-sizing: border-box;
+  }
+  .app :is(.calendar, .week-days) .slot-label { font-size: 11px !important; }
+  .app :is(.calendar, .week-days) .slot-content { flex-wrap: wrap; gap: 3px; }
+  .app :is(.calendar, .week-days) :is(.slot-name, .slot-content, .double-stack, .double-chip) {
+    min-width: 0;
+    max-width: 100%;
+    box-sizing: border-box;
+    white-space: normal;
+    overflow-wrap: anywhere;
+    font-size: 13px !important;
+  }
+  .app :is(.calendar, .week-days) .meal-tag { grid-column: 1 / -1; min-height: 36px; }
+}
 @media print { .calendar-mobile-tools { display: none !important; } }
