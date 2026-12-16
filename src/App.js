@@ -1,4 +1,5 @@
 import React from "react";
+import { ContractEditor } from "./modules/contract-editor.js";
 import { ContractReminders, EmploymentJournal } from "./modules/employment-panel.js";
 import { contractStatus, employmentMessage } from "./modules/contract-dates.js";
 import { EmploymentAlert } from "./modules/employment-alert.js";
@@ -1973,28 +1974,9 @@ function ConfigView({ hours, period, authState, beneficiaryId, beneficiaryName, 
           if (value && lastWorkDay(aux) < parisToday()) return alert("Modifiez la date de fin avant de réactiver cette affectation.");
           patchAux(aux.id, { active: value });
         }, label: "Affecté" }),
-        h("details", { className: "contract-dates" },
-          h("summary", null, "Essai et contrat",
-            aux.trialEnd ? " · Fin d’essai : " + aux.trialEnd.split("-").reverse().join("/") : "",
-            lastWorkDay(aux) ? (lastWorkDay(aux) < parisToday() ? " · Terminé le " : " · Dernier jour : ") + lastWorkDay(aux).split("-").reverse().join("/") : ""),
-          h("form", { key: JSON.stringify([aux.trialEnd, aux.contractEnd, aux.stopAfterTrial]), className: "unavailability-form", onSubmit: event => {
-            event.preventDefault();
-            const data = new FormData(event.currentTarget);
-            const dates = { trialEnd: data.get("trialEnd"), contractEnd: data.get("contractEnd"), stopAfterTrial: data.has("stopAfterTrial") };
-            dates.contractReason = data.get("contractReason");
-            if (dates.contractReason === "dismissal" && (!dates.contractEnd || (dates.stopAfterTrial && dates.trialEnd <= dates.contractEnd))) return alert("Précisez la date de licenciement sans fin d’essai antérieure ou simultanée.");
-            if (dates.stopAfterTrial && !dates.trialEnd) return alert("Indiquez la date de fin d’essai.");
-            if (lastWorkDay(dates) < parisToday() && aux.active && !confirm("Cette date est passée. Désactiver cette affectation maintenant ?")) return;
-            patchAux(aux.id, dates);
-          } },
-            h("label", null, "Fin de période d’essai", h("input", { type: "date", name: "trialEnd", defaultValue: aux.trialEnd || "" })),
-            h("label", null, h("input", { type: "checkbox", name: "stopAfterTrial", defaultChecked: !!aux.stopAfterTrial }), "Désactiver après l’essai"),
-            h("label", null, "Fin de contrat (dernier jour inclus)", h("input", { type: "date", name: "contractEnd", defaultValue: aux.contractEnd || "" })),
-            h("label", null, "Motif affiché à l’auxiliaire", h("select", { name: "contractReason", defaultValue: aux.contractReason || "ended" },
-              h("option", { value: "ended" }, "Fin de contrat"), h("option", { value: "dismissal" }, "Licenciement"))),
-            h("button", { className: "btn", type: "submit" }, "Enregistrer les dates"))),
         h(Button, { title: "Retirer uniquement l'affectation au planning", "aria-label": `Retirer l'affectation de ${aux.name || aux.id}`, onClick: () => onRemoveAuxiliary(aux.id) }, h(IconLabel, { icon: "close", label: "Retirer" })),
       ),
+      h(ContractEditor, { key: JSON.stringify([beneficiaryId, aux.id, aux.trialEnd, aux.contractEnd, aux.stopAfterTrial, aux.contractReason]), aux, onSave: dates => patchAux(aux.id, dates) }),
       h("div", { className: "form-grid" },
         h("div", { className: "field" }, h("span", null, "Email"), h("span", { style: { overflowWrap: "anywhere" } }, aux.email || "Non renseigné")),
         h(Field, { label: "Telephone" }, h(TextInput, { value: aux.phone, onChange: value => patchAux(aux.id, { phone: value }) })),
