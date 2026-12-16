@@ -623,11 +623,7 @@ export function subscribeBeneficiaryDashboard({ db, user, beneficiaryId = "", on
   const dashboard = emptyDashboard();
   const emit = () => onChange?.({ ...dashboard, members: [...dashboard.members], activity: [...dashboard.activity] });
   const root = beneficiaryRoot(db, safeBeneficiaryId);
-  const unsubscribers = [
-    root.onSnapshot(snapshot => {
-      dashboard.beneficiary = snapshot.exists ? { id: snapshot.id, ...snapshot.data() } : null;
-      emit();
-    }, error => onError?.(error)),
+  const subscribeDetails = () => [
     root.collection("members").onSnapshot(snapshot => {
       dashboard.members = mergeAccessMembers([], snapshot.docs.map(doc => normalizeMemberDoc(doc, "team")).filter(Boolean));
       emit();
@@ -643,7 +639,22 @@ export function subscribeBeneficiaryDashboard({ db, user, beneficiaryId = "", on
       emit();
     }, error => onError?.(error)),
   ];
-  return () => unsubscribers.forEach(unsubscribe => unsubscribe());
+  let details = [];
+  const clear = () => {
+    details.forEach(stop => stop());
+    details = [];
+    Object.assign(dashboard, emptyDashboard());
+    emit();
+  };
+  // Cached data alone does not establish access to this beneficiary.
+  const stopRoot = root.onSnapshot({ includeMetadataChanges: true }, snapshot => {
+    if (snapshot.metadata?.fromCache || snapshot.metadata?.hasPendingWrites) return;
+    if (!snapshot.exists) return clear();
+    dashboard.beneficiary = { id: snapshot.id, ...snapshot.data() };
+    emit();
+    if (!details.length) details = subscribeDetails();
+  }, error => { clear(); onError?.(error); });
+  return () => { stopRoot(); details.forEach(stop => stop()); };
 }
 
 export async function loadRestoreBackup({ db, user }) {

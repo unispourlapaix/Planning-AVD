@@ -2077,7 +2077,10 @@ export default function App() {
   const [personalError, setPersonalError] = useState("");
   const [adminChangeRequests, setAdminChangeRequests] = useState([]);
   const [adminChangeError, setAdminChangeError] = useState("");
-  const [beneficiaryGroupReady, setBeneficiaryGroupReady] = useState(true);
+  const [syncedGroup, setSyncedGroup] = useState("");
+  const [groupError, setGroupError] = useState("");
+  const groupKey = JSON.stringify([authState.user?.uid, beneficiaryId]);
+  const beneficiaryGroupReady = stateLoaded && syncedGroup === groupKey;
   const [beneficiaryOptions, setBeneficiaryOptions] = useState([]);
   const [beneficiarySwitching, setBeneficiarySwitching] = useState(false);
   const [groupDashboard, setGroupDashboard] = useState(null);
@@ -2228,7 +2231,7 @@ export default function App() {
       user: authState.user,
       beneficiaryId,
       onChange: setGroupDashboard,
-      onError: error => console.warn("Tableau de bord groupe indisponible.", error),
+      onError: error => setGroupError("Lecture du tableau de bord impossible : " + error.message),
     });
   }, [authState.db, authState.user, sessionRole.ready, sessionRole.isAdmin, beneficiaryGroupReady, beneficiaryId]);
 
@@ -2289,15 +2292,18 @@ export default function App() {
   }, [personalMode, personalAccess]);
 
   useEffect(() => {
-    if (!stateLoaded || !authState.db || !authState.user || !sessionRole.ready || !sessionRole.isAdmin || !beneficiaryId) {
-      setBeneficiaryGroupReady(true);
+    if (!stateLoaded || !authState.db || !authState.user || loadedAccountRef.current !== authState.user.uid || !sessionRole.ready || !sessionRole.isAdmin || !beneficiaryId) {
+      setSyncedGroup("");
+      beneficiaryGroupSignatureRef.current = "";
       return;
     }
     if (hasIncompleteAuxEmail(activeAux)) {
-      setBeneficiaryGroupReady(true);
+      setGroupError("Synchronisation du groupe en attente : adresse e-mail incomplète.");
       return;
     }
+    setGroupError("");
     const signature = stateSignature({
+      groupKey,
       beneficiaryId,
       beneficiaryName,
       auxiliaries: activeAux.map(aux => ({
@@ -2308,21 +2314,21 @@ export default function App() {
       })),
     });
     if (signature === beneficiaryGroupSignatureRef.current) {
-      setBeneficiaryGroupReady(true);
+      setSyncedGroup(groupKey);
       return;
     }
     let active = true;
-    setBeneficiaryGroupReady(false);
+    setSyncedGroup("");
     ensureBeneficiaryGroup({
       db: authState.db,
       user: authState.user,
       state: { beneficiaryId, beneficiaryName, auxiliaries: activeAux },
     }).then(() => {
+      if (!active) return;
       beneficiaryGroupSignatureRef.current = signature;
+      setSyncedGroup(groupKey);
     }).catch(error => {
-      console.warn("Synchronisation groupe bénéficiaire impossible.", error);
-    }).finally(() => {
-      if (active) setBeneficiaryGroupReady(true);
+      if (active) setGroupError("Synchronisation du groupe impossible : " + error.message);
     });
     return () => { active = false; };
   }, [stateLoaded, authState.db, authState.user, sessionRole.ready, sessionRole.isAdmin, beneficiaryId, beneficiaryName, activeAux]);
@@ -2973,6 +2979,7 @@ export default function App() {
       onPublish: publishPlanning,
     }),
     h("div", { className: "layout" },
+      sessionRole.isAdmin && groupError ? h("p", { role: "alert", className: "field-error" }, groupError) : null,
       sessionRole.isAdmin ? h(ContractReminders, { auxiliaries }) : null,
       sessionRole.isAdmin ? h(CloudConflictNotice, { conflict: cloudConflict, onKeepCloud: keepCloudVersion, onKeepLocal: keepLocalVersion }) : null,
       sessionRole.isAdmin ? h(PlanningDeliveryPanel, { options: { db: authState.db, user: authState.user, year, month, beneficiaryId, auxiliaries: activeAux, schedule }, onShare: sharePlanningEmail }) : null,
