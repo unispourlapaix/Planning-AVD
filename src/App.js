@@ -346,6 +346,16 @@ const auxName = (auxiliaries, id) => {
   const aux = auxiliaries[index];
   return aux?.name || `Auxiliaire ${index >= 0 ? index + 1 : ""}`.trim() || "A definir";
 };
+function slotWarnings(ids, auxiliaries, shift, year, month, day) {
+  const former = [], unavailable = [];
+  for (const id of ids) {
+    const aux = auxiliaries.find(item => item.id === id);
+    if (afterContract(aux, year, month, day)) former.push(auxName(auxiliaries, id));
+    else if (!aux || !canWorkShift(aux, shift, year, month, day)) unavailable.push(auxName(auxiliaries, id));
+  }
+  return [former.length && "Plus en poste : " + former.join(", "), unavailable.length && "Hors disponibilités : " + unavailable.join(", ")].filter(Boolean).join(" · ");
+}
+
 const planningNames = (auxiliaries, ids) => ids
   .slice(0, 1)
   .map(id => auxName(auxiliaries, id))
@@ -1004,10 +1014,7 @@ export function DayCard({ day, year, month, schedule, plan, auxiliaries, overrid
       const label = shiftDisplayLabel({ shift: shift.id, schedule, day, worker });
       const notice = breakNoticeForSlot({ shift: shift.id, schedule, day, worker });
       const entry = plan?.[shift.id];
-      const unavailable = workers.filter(id => {
-        const aux = auxiliaries.find(item => item.id === id);
-        return !aux || !canWorkShift(aux, shift.id, year, month, day);
-      });
+      const unavailable = slotWarnings(workers, auxiliaries, shift.id, year, month, day);
       const customHours = worker
         ? hasCustomWorkerHours(entry, shift.id, worker) || slotHours(entry, shift.id) !== defaultHoursForShift(shift.id)
         : hasCustomSlotHours(entry, shift.id);
@@ -1021,7 +1028,7 @@ export function DayCard({ day, year, month, schedule, plan, auxiliaries, overrid
         "aria-label": `${day} ${MONTHS[month]}, ${label}, ${worker ? auxName(auxiliaries, worker) : "non attribué"}${previous ? " : mois précédent" : " : modifier"}`,
       },
         h("span", { className: "slot-label", title: label }, label),
-        unavailable.length ? h("small", { className: "availability-warning-label" }, `Hors disponibilités : ${unavailable.map(id => auxName(auxiliaries, id)).join(", ")}`) : null,
+        unavailable.length ? h("small", { className: "availability-warning-label" }, unavailable) : null,
         h("span", { className: "slot-content" },
           h("span", {
             className: `slot-name slot-person-pill${worker ? "" : " empty"}`,
@@ -1197,7 +1204,7 @@ function SlotEditor({ edit, year, month, auxiliaries, schedule, overrides, hourO
         h(Button, { className: "icon-btn", title: "Fermer", onClick: onClose }, h(Icon, { name: "close" })),
       ),
       h(DayTemplatePicker, { key: `${year}-${month}-${edit.day}-${!!edit.fillDay}`, year, month, day: edit.day, overrides, hourOverrides, auxiliaries, onApply: onApplyDayTemplate, defaultOpen: !!edit.fillDay }),
-      currentWorkers.some(id => !canWorkShift(auxiliaries.find(aux => aux.id === id), edit.shift, year, month, edit.day)) ? h("p", { role: "status", className: "availability-warning-label" }, "Anomalie : un intervenant est placé hors de ses disponibilités. L'affectation reste autorisée.") : null,
+      slotWarnings(currentWorkers, auxiliaries, edit.shift, year, month, edit.day) ? h("p", { role: "status", className: "availability-warning-label" }, slotWarnings(currentWorkers, auxiliaries, edit.shift, year, month, edit.day)) : null,
       h("div", { className: `slot-editor-current${manualEmpty ? " empty" : ""}` },
         h("span", null, manualEmpty ? "Créneau vidé" : currentNames.length ? "Actuel" : "À définir"),
         h("b", null, manualEmpty ? "Aucun auxiliaire" : currentNames.length ? currentNames.join(" + ") : "Choisir un titulaire"),
@@ -2480,7 +2487,7 @@ export default function App() {
     () => calculatePerformedHours(schedule, auxiliaries, { year, month, now: accountingNow }),
     [schedule, auxiliaries, year, month, accountingNow],
   );
-  const rotationChecks = useMemo(() => buildRotationAudit({ year, month, auxiliaries: activeAux, schedule, hours, rotationDays }), [year, month, activeAux, schedule, hours, rotationDays]);
+  const rotationChecks = useMemo(() => buildRotationAudit({ year, month, auxiliaries, schedule, hours, rotationDays }), [year, month, auxiliaries, schedule, hours, rotationDays]);
   const manualOverrides = useMemo(() => buildManualOverrideList({ overrides, hourOverrides, year, month, auxiliaries }), [overrides, hourOverrides, year, month, auxiliaries]);
   const planningView = ["month", "week", "hours"].includes(view);
   const applyRotationExample = () => {

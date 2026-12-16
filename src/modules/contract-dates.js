@@ -30,7 +30,7 @@ export function employmentMessage(notice, today = parisToday()) {
 }
 export function contractStatus(aux, today = parisToday()) {
   const end = lastWorkDay(aux);
-  if (end && end < today) return employmentNotice(aux).reason === "trial" ? "Essai terminé" : employmentNotice(aux).reason === "dismissal" ? "Licenciement" : "Contrat terminé";
+  if (end && end < today) return employmentNotice(aux).reason === "trial" ? "Plus en poste · Fin de période d’essai" : employmentNotice(aux).reason === "dismissal" ? "Licenciement" : "Contrat terminé";
   if (aux.removedFromGroup || aux.active === false) return "Plus en poste";
   if (aux.onLeave) return "En congé";
   return aux.trialEnd >= today ? "En période d’essai" : "En poste";

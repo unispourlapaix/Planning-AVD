@@ -1,4 +1,5 @@
 import { MONTHS, SHIFT_DEFS, SHIFT_LABEL } from "./constants.js?v=20260726-normal-slots";
+import { afterContract } from "./contract-dates.js";
 import { dayIndex, daysInMonth } from "./dates.js";
 import { canWorkShift } from "./scheduler-handover.js?v=20260726-normal-slots";
 
@@ -25,6 +26,7 @@ export function buildRotationAudit({ year, month, auxiliaries = [], schedule = {
   const emptyDays = [];
   const missingWorkerSlots = [];
   const preferenceSlots = [];
+  const formerSlots = [];
   const brokenWeekendHandovers = [];
   const brokenWeekendBlocks = [];
   const mondayRestBreaks = [];
@@ -42,7 +44,9 @@ export function buildRotationAudit({ year, month, auxiliaries = [], schedule = {
       if (!ids.length && dayHasWorker) undefinedSlots.push(`${day} ${SHIFT_LABEL[shift.id]}`);
       ids.forEach(id => {
         const aux = byId[id];
-        if (!aux) {
+        if (afterContract(aux || auxiliaries.find(item => item.id === id), year, month, day)) {
+          formerSlots.push(`${day} ${SHIFT_LABEL[shift.id]} : ${auxName(auxiliaries, id)}`);
+        } else if (!aux) {
           missingWorkerSlots.push(`${day} ${SHIFT_LABEL[shift.id]} : ${auxName(auxiliaries, id)}`);
         } else if (!canWorkShift(aux, shift.id, year, month, day)) {
           preferenceSlots.push(`${day} ${SHIFT_LABEL[shift.id]} : ${auxName(auxiliaries, id)}`);
@@ -99,6 +103,7 @@ export function buildRotationAudit({ year, month, auxiliaries = [], schedule = {
     add("danger", "Auxiliaire non affecte", `${compactDays(missingWorkerSlots)}.`);
   }
 
+  if (formerSlots.length) add("warning", "Plus en poste", formerSlots.join(" ; "));
   if (preferenceSlots.length) {
     add("warning", "Affectation hors disponibilités", `${preferenceSlots.join(" ; ")}. Affectation conservée : à vérifier avec l'auxiliaire.`);
   }

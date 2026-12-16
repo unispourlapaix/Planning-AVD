@@ -41,7 +41,7 @@ export function ContractEditor({ aux, onSave }) {
     h("form", { onSubmit: submit },
       dateField("Fin de période d’essai", "trialEnd"),
       h("label", { className: "contract-check" }, h("input", { type: "checkbox", checked: dates.stopAfterTrial,
-        onChange: e => change({ stopAfterTrial: e.target.checked }) }), "Arrêter l’affectation à la fin de l’essai"),
+        onChange: e => change({ stopAfterTrial: e.target.checked }) }), "Passer au statut « Plus en poste » après l’essai"),
       dateField("Fin de contrat", "contractEnd"),
       dates.stopAfterTrial && dates.contractReason !== "dismissal"
         ? h("span", null, "Motif : fin de période d’essai")

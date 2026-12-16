@@ -9,7 +9,7 @@ assert.deepEqual(reminders(aux, "2026-12-15"), []);
 assert.equal(contractStatus(aux, "2026-12-31"), "En période d’essai");
 assert.equal(contractStatus(aux, "2027-01-01"), "En poste");
 assert.equal(contractStatus({ ...aux, onLeave: true }, "2027-01-01"), "En congé");
-assert.equal(contractStatus({ ...aux, stopAfterTrial: true }, "2027-01-01"), "Essai terminé");
+assert.equal(contractStatus({ ...aux, stopAfterTrial: true }, "2027-01-01"), "Plus en poste · Fin de période d’essai");
 assert.equal(employmentMessage(employmentNotice(aux), "2027-03-01"), "");
 assert.match(employmentMessage(employmentNotice(aux), "2027-03-02"), /Fin de contrat/);
 assert.equal(accessDeadline("2026-12-31").toISOString(), "2026-12-31T23:00:00.000Z");
