@@ -166,7 +166,8 @@
   .app .calendar, .app .week-days {
     display: grid !important;
     grid-template-columns: minmax(0, 1fr) !important;
-    gap: 8px !important;
+    gap: 3px !important;
+    border: 0;
     min-width: 0;
     width: 100%;
     overflow: visible !important;
@@ -175,8 +176,11 @@
   .app :is(.calendar, .week-days) .day-card {
     display: grid !important;
     grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
-    gap: 5px !important;
-    padding: 6px !important;
+    gap: 2px 4px !important;
+    padding: 2px 5px 4px !important;
+    min-height: 0;
+    height: auto;
+    grid-auto-rows: auto;
     border: 1px solid #dce5eb;
     border-radius: 6px;
     min-width: 0;
@@ -184,19 +188,40 @@
   }
   .app :is(.calendar, .week-days) .day-head {
     grid-column: 1 / -1;
+    grid-row: 1;
+    min-height: 30px;
+    padding-right: 38px;
+    gap: 4px;
     justify-content: flex-start;
     font-size: 14px;
   }
+  .app :is(.calendar, .week-days) .day-card > .day-activity-btn {
+    grid-area: 1 / 2;
+    justify-self: end;
+    align-self: center;
+    z-index: 1;
+    width: 34px;
+    height: 32px;
+    min-height: 32px;
+    margin: 0;
+    padding: 0;
+    justify-content: center;
+    box-shadow: none;
+  }
+  .app .day-card > .day-activity-btn span:not(.activity-plus) { display: none; }
   .app .calendar .day-head-meta { display: flex; gap: 6px; }
   .app :is(.calendar, .week-days) .day-card .slot {
     min-width: 0;
-    min-height: 48px;
+    min-height: 42px;
     height: auto;
-    padding: 5px !important;
+    padding: 2px 4px !important;
+    gap: 1px !important;
+    line-height: 1.2;
     box-sizing: border-box;
   }
   .app :is(.calendar, .week-days) .slot-label { font-size: 11px !important; }
-  .app :is(.calendar, .week-days) .slot-content { flex-wrap: wrap; gap: 3px; }
+  .app :is(.calendar, .week-days) .slot-content { flex-wrap: wrap; gap: 2px; }
+  .app :is(.calendar, .week-days) .day-card :is(.slot-person-pill, .double-chip) { padding: 1px 4px; line-height: 1.25; }
   .app :is(.calendar, .week-days) :is(.slot-name, .slot-content, .double-stack, .double-chip) {
     min-width: 0;
     max-width: 100%;

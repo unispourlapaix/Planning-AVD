@@ -208,6 +208,7 @@ function DayActivityButton({ year, month, day, onOpen }) {
   const meal = mealForDate(year, month, day);
   return h("button", {
     className: "day-activity-btn",
+    "aria-label": `Activités du ${day} ${MONTHS[month]}`,
     type: "button",
     title: `Activités du jour : repas, courses et détails. Repas : ${meal.title}`,
     onClick: () => onOpen?.({ year, month, day }),
