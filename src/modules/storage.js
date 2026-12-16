@@ -53,6 +53,12 @@ const uniqueEmailKeys = email => {
   return [...new Set([shareEmailKey(raw), shareEmailKey(lower), encodedEmailKey(raw), encodedEmailKey(lower)].filter(Boolean))];
 };
 const uniqueShareKeys = uniqueEmailKeys;
+// Legacy encoded paths do not match authEmail(); constrain the query itself.
+function ownBeneficiaries(db, key, email) {
+  const collection = db.collection("planning-avd-shares").doc(key).collection("beneficiaries");
+  const owner = normalizeEmail(email);
+  return key === owner ? collection : collection.where("email", "==", owner);
+}
 const timestampScore = value => {
   if (!value) return 0;
   if (Number.isFinite(value.seconds)) return Number(value.seconds);
@@ -533,7 +539,7 @@ export function subscribeUserBeneficiaries({ db, user, onChange, onError }) {
   ];
   const shareKeys = uniqueShareKeys(user.email);
   shareKeys.forEach(key => {
-    unsubscribers.push(db.collection("planning-avd-shares").doc(key).collection("beneficiaries")
+    unsubscribers.push(ownBeneficiaries(db, key, user.email)
       .limit(80)
       .onSnapshot(snapshot => {
         sharedBuckets.set(key, snapshot.docs.map(beneficiaryOptionFromDoc));
@@ -772,7 +778,7 @@ export function subscribeUserAccess({ db, user, onChange, onError }) {
       listen("adminEmail", db.collection("planning-avd-admin-emails").doc(email)),
       listen("bootstrapAdmin", db.collection("planning-avd-admin-bootstraps").doc(email)),
       listen("teamMember", db.collection("planning-avd-team-members").doc(email)),
-      ...shareKeys.map(key => listen(`beneficiaryShares:${key}`, db.collection("planning-avd-shares").doc(key).collection("beneficiaries").limit(20), snapshot => {
+      ...shareKeys.map(key => listen(`beneficiaryShares:${key}`, ownBeneficiaries(db, key, user.email).limit(20), snapshot => {
         shareDocsByKey.set(`beneficiaryShares:${key}`, snapshot.docs);
         mergeShareDocs();
       })),
@@ -796,7 +802,7 @@ export async function getUserAccess({ db, user }) {
       return { isAdmin: true, role: "admin", canContribute: true, isMember: true, globalAdmin: false };
     }
     const shareSnaps = await Promise.all(uniqueShareKeys(user.email)
-      .map(key => db.collection("planning-avd-shares").doc(key).collection("beneficiaries").limit(20).get().catch(() => null)));
+      .map(key => ownBeneficiaries(db, key, user.email).limit(20).get().catch(() => null)));
     const shareDocs = shareSnaps.flatMap(snapshot => snapshot?.docs || []);
     const shareRoles = shareDocs
       .map(doc => normalizeAccessRole(doc.data()?.role))
@@ -1352,7 +1358,7 @@ export function subscribePersonalPlanning({ db, user, year, month, beneficiaryId
   const readShareMonthPlans = async (key, candidateId) => {
     const results = [];
     try {
-      const beneficiaries = await db.collection("planning-avd-shares").doc(key).collection("beneficiaries").get();
+      const beneficiaries = await ownBeneficiaries(db, key, user.email).get();
       const monthReads = beneficiaries.docs
         .filter(doc => accessibleShare(doc.data()))
         .map(doc => doc.ref.collection("months").doc(candidateId).get());
@@ -1383,7 +1389,7 @@ export function subscribePersonalPlanning({ db, user, year, month, beneficiaryId
   };
   const beneficiaryUnsubscribers = shareKeys.map(key => {
     let firstSnapshot = true;
-    return db.collection("planning-avd-shares").doc(key).collection("beneficiaries").onSnapshot(snapshot => {
+    return ownBeneficiaries(db, key, user.email).onSnapshot(snapshot => {
       if (!active) return;
       if (firstSnapshot) {
         firstSnapshot = false;
