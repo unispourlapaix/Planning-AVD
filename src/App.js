@@ -1,4 +1,6 @@
 import React from "react";
+import { EmploymentAlert } from "./modules/employment-alert.js";
+import { afterContract, expireAssignments, lastWorkDay, parisToday } from "./modules/contract-dates.js";
 import { PlanningDeliveryPanel } from "./modules/planning-delivery-panel.js";
 import { DayUnavailabilityPanel } from "./modules/day-unavailability-panel.js";
 import { removeManualPrimaryWorker } from "./modules/manual-workers.js";
@@ -1147,7 +1149,7 @@ function SlotEditor({ edit, year, month, auxiliaries, schedule, overrides, hourO
   const current = currentWorkers[0] || "";
   const currentDoubles = currentWorkers.slice(1);
   const manualEmpty = edit ? isManualEmptySlot(overrides[key]) : false;
-  const available = auxiliaries.filter(aux => aux.active !== false);
+  const available = auxiliaries.filter(aux => aux.active !== false && (!edit || !afterContract(aux, year, month, edit.day)));
   const defaultHours = edit ? defaultHoursForShift(edit.shift) : 0;
   const inheritedHours = edit ? slotHours(entry, edit.shift) : defaultHours;
   const currentNames = currentWorkers.map(id => auxName(auxiliaries, id));
@@ -1953,7 +1955,30 @@ function ConfigView({ authState, beneficiaryId, beneficiaryName, beneficiaryOpti
     h("div", { className: "aux-grid" }, auxiliaries.map((aux, index) => aux.removedFromGroup ? null : h("div", { className: "aux-card", key: aux.id },
       h("div", { className: "title-row" },
         h("b", { style: { color: colorFor(index).text } }, aux.name || aux.id),
-        h(Checkbox, { checked: aux.active, onChange: value => patchAux(aux.id, { active: value }), label: "Affecté" }),
+        h(Checkbox, { checked: aux.active, onChange: value => {
+          if (value && lastWorkDay(aux) < parisToday()) return alert("Modifiez la date de fin avant de réactiver cette affectation.");
+          patchAux(aux.id, { active: value });
+        }, label: "Affecté" }),
+        h("details", { className: "contract-dates" },
+          h("summary", null, "Essai et contrat",
+            aux.trialEnd ? " · Fin d’essai : " + aux.trialEnd.split("-").reverse().join("/") : "",
+            lastWorkDay(aux) ? (lastWorkDay(aux) < parisToday() ? " · Terminé le " : " · Dernier jour : ") + lastWorkDay(aux).split("-").reverse().join("/") : ""),
+          h("form", { key: JSON.stringify([aux.trialEnd, aux.contractEnd, aux.stopAfterTrial]), className: "unavailability-form", onSubmit: event => {
+            event.preventDefault();
+            const data = new FormData(event.currentTarget);
+            const dates = { trialEnd: data.get("trialEnd"), contractEnd: data.get("contractEnd"), stopAfterTrial: data.has("stopAfterTrial") };
+            dates.contractReason = data.get("contractReason");
+            if (dates.contractReason === "dismissal" && (!dates.contractEnd || (dates.stopAfterTrial && dates.trialEnd <= dates.contractEnd))) return alert("Précisez la date de licenciement sans fin d’essai antérieure ou simultanée.");
+            if (dates.stopAfterTrial && !dates.trialEnd) return alert("Indiquez la date de fin d’essai.");
+            if (lastWorkDay(dates) < parisToday() && aux.active && !confirm("Cette date est passée. Désactiver cette affectation maintenant ?")) return;
+            patchAux(aux.id, dates);
+          } },
+            h("label", null, "Fin de période d’essai", h("input", { type: "date", name: "trialEnd", defaultValue: aux.trialEnd || "" })),
+            h("label", null, h("input", { type: "checkbox", name: "stopAfterTrial", defaultChecked: !!aux.stopAfterTrial }), "Désactiver après l’essai"),
+            h("label", null, "Fin de contrat (dernier jour inclus)", h("input", { type: "date", name: "contractEnd", defaultValue: aux.contractEnd || "" })),
+            h("label", null, "Motif affiché à l’auxiliaire", h("select", { name: "contractReason", defaultValue: aux.contractReason || "ended" },
+              h("option", { value: "ended" }, "Fin de contrat"), h("option", { value: "dismissal" }, "Licenciement"))),
+            h("button", { className: "btn", type: "submit" }, "Enregistrer les dates"))),
         h(Button, { title: "Retirer uniquement l'affectation au planning", "aria-label": `Retirer l'affectation de ${aux.name || aux.id}`, onClick: () => onRemoveAuxiliary(aux.id) }, h(IconLabel, { icon: "close", label: "Retirer" })),
       ),
       h("div", { className: "form-grid" },
@@ -2156,6 +2181,14 @@ export default function App() {
   const firstConnectionMode = !!authState.user && sessionRole.ready && !sessionRole.isAdmin && !sessionRole.isMember;
   const personalMode = !!authState.user && sessionRole.ready && !sessionRole.isAdmin && sessionRole.isMember;
 
+  useEffect(() => {
+    if (!stateLoaded || !sessionRole.isAdmin || cloudConflict || !auxiliaries.some(lastWorkDay)) return;
+    const check = () => setAuxiliaries(list => expireAssignments(list, parisToday()));
+    check();
+    const timer = window.setInterval(check, 60000);
+    window.addEventListener("focus", check);
+    return () => { window.clearInterval(timer); window.removeEventListener("focus", check); };
+  }, [stateLoaded, sessionRole.isAdmin, cloudConflict, auxiliaries]);
   const activeAux = useMemo(() => auxiliaries.filter(aux => aux.active !== false), [auxiliaries]);
 
   useEffect(() => {
@@ -2893,8 +2926,9 @@ export default function App() {
     }
   };
 
-  if (firstConnectionMode) return h(FirstConnectionPanel, { authState, onLogout: () => signOut(authState.auth) });
-  if (personalMode) return h(PersonalView, { authState, sessionRole, year, month, setYear, setMonth, planning: personalPlanning, access: personalAccess, selectedBeneficiaryId: personalBeneficiaryId, onSelectBeneficiary: setPersonalBeneficiaryId, error: personalError, onLogout: () => signOut(authState.auth) });
+  const employmentAlert = h(EmploymentAlert, { key: authState.user?.uid, authState });
+  if (firstConnectionMode) return h(React.Fragment, null, employmentAlert, h(FirstConnectionPanel, { authState, onLogout: () => signOut(authState.auth) }));
+  if (personalMode) return h(React.Fragment, null, employmentAlert, h(PersonalView, { authState, sessionRole, year, month, setYear, setMonth, planning: personalPlanning, access: personalAccess, selectedBeneficiaryId: personalBeneficiaryId, onSelectBeneficiary: setPersonalBeneficiaryId, error: personalError, onLogout: () => signOut(authState.auth) }));
 
   return h("main", { className: `app${view === "life" ? " life-view" : ""}${!authState.user ? " disconnected-app" : ""}` },
     h(TopBar, {

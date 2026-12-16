@@ -283,6 +283,7 @@ export async function ensureBeneficiaryGroup({ db, user, state }) {
         updatedBy: adminEmail,
       }), { merge: true });
       const sharePayload = {
+        employment: employmentNotice(aux),
         beneficiaryId,
         beneficiaryName,
         email,
@@ -1702,3 +1703,4 @@ export async function publishPersonalPlannings({ db, user, year, month, benefici
   });
   return payloads.length;
 }
+import { employmentNotice } from "./contract-dates.js";

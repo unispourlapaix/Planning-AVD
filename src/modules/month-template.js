@@ -1,3 +1,4 @@
+import { afterContract } from "./contract-dates.js";
 import { SHIFT_DEFS } from "./constants.js";
 import { daysInMonth } from "./dates.js";
 import { copyPreviousMonthAssignments } from "./manual-schedule.js";
@@ -17,7 +18,7 @@ export function copyMonthWithinQuotas({ year, month, overrides, hourOverrides, a
     for (const worker of manualWorkerIds(assignments[key])) {
       const workerKey = `${key}::${worker}`;
       const requested = Math.max(0, Math.round(Number(hours[workerKey] ?? hours[key] ?? defaultHoursForShift(slot.id)) * 100));
-      const allocated = Math.min(requested, remaining.get(worker) || 0);
+      const allocated = afterContract(auxiliaries.find(aux => aux.id === worker), year, month, day) ? 0 : Math.min(requested, remaining.get(worker) || 0);
       delete hours[workerKey];
       if (allocated < requested) reduced++;
       if (!allocated) continue;
